@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { GoogleGenAI, ThinkingLevel, type Content } from '@google/genai';
 import { getLanguageMeta } from '../src/shared/i18n.ts';
 import type {
@@ -7,13 +8,18 @@ import type {
   TextAttachment,
 } from '../src/shared/types.ts';
 
-if (!process.env.GEMINI_API_KEY) {
-  console.warn('GEMINI_API_KEY is not set. AI endpoints will return an explicit configuration error.');
+export function getGeminiApiKey(): string {
+  return (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+}
+
+const initialApiKey = getGeminiApiKey();
+if (!initialApiKey) {
+  console.warn('GEMINI_API_KEY is not set. AI endpoints will return a configuration error.');
 }
 
 // Default Gemini client for generateContent / generateContentStream
 export const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: initialApiKey,
   httpOptions: {
     headers: {
       'User-Agent': 'aistudio-build',
@@ -23,7 +29,7 @@ export const ai = new GoogleGenAI({
 
 // Dedicated v1beta client for Live API (BidiGenerateContent) & /voices
 export const liveAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: initialApiKey,
   apiVersion: 'v1beta',
   httpOptions: {
     headers: {
@@ -34,7 +40,7 @@ export const liveAi = new GoogleGenAI({
 
 // Dedicated v1beta client for Text-to-Speech (gemini-3.8-flash-lite-tts)
 export const ttsAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: initialApiKey,
   apiVersion: 'v1beta',
   httpOptions: {
     headers: {

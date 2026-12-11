@@ -95,6 +95,8 @@ export interface UIStrings {
   authSubtitle: string;
   emailProviderNotice: string;
   openFirebaseConsole: string;
+  unauthorizedDomainNotice: string;
+  openAuthorizedDomains: string;
   verifyEmailNotice: string;
   resendVerification: string;
   adminConsole: string;
@@ -207,6 +209,9 @@ const VI_STRINGS: UIStrings = {
   emailProviderNotice:
     'Đăng nhập Email/Mật khẩu cần được bật trong Firebase Console (Authentication > Sign-in method). Bạn có thể đăng nhập ngay bằng Google hoặc mở Console để bật.',
   openFirebaseConsole: 'Mở Firebase Auth Providers',
+  unauthorizedDomainNotice:
+    'Tên miền hiện tại chưa được cấp phép trong Firebase Authentication (Authorized domains). Hãy thêm tên miền này trong Firebase Console hoặc đăng nhập bằng Email/Mật khẩu / Khách.',
+  openAuthorizedDomains: 'Mở Firebase Authorized Domains',
   verifyEmailNotice: 'Vui lòng xác thực email trong hộp thư để đồng bộ dữ liệu lên đám mây.',
   resendVerification: 'Gửi lại email xác thực',
   adminConsole: 'Quản trị Admin',
@@ -337,6 +342,9 @@ const EN_STRINGS: UIStrings = {
   emailProviderNotice:
     'Email/Password sign-in must be enabled in Firebase Console (Authentication > Sign-in method). You can sign in right away with Google or open Console to enable it.',
   openFirebaseConsole: 'Open Firebase Auth Providers',
+  unauthorizedDomainNotice:
+    'This domain is not yet authorized in Firebase Authentication (Authorized domains). Add it in Firebase Console or continue with Email/Password or Guest Mode.',
+  openAuthorizedDomains: 'Open Firebase Authorized Domains',
   verifyEmailNotice: 'Please verify your email address in your inbox to enable cloud sync.',
   resendVerification: 'Resend verification email',
   adminConsole: 'Admin Console',

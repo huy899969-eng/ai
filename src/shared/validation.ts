@@ -145,7 +145,7 @@ export function formatApiErrorMessage(err: unknown): string {
   }
 
   if (statusCode === 429 || /RESOURCE_EXHAUSTED|quota/i.test(extracted)) {
-    return 'Gemini API quota exceeded (429). Please wait a moment or check your billing/quota in Settings > Secrets.';
+    return 'Gemini API quota exceeded (429). Please wait ~60 seconds or check your API key quota in Google AI Studio.';
   }
   if (statusCode === 403 || statusCode === 400 && /API_KEY|PERMISSION_DENIED/i.test(extracted)) {
     return 'Gemini API key is missing or unauthorized. Please verify your key in Settings > Secrets.';

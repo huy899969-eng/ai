@@ -38,17 +38,25 @@ export function AuthModal({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showProviderHelp, setShowProviderHelp] = useState(false);
+  const [showDomainHelp, setShowDomainHelp] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setErrorMsg(null);
     setShowProviderHelp(false);
+    setShowDomainHelp(false);
     setLoading(true);
     try {
       await signInWithGooglePopup();
       onClose?.();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
-      setErrorMsg(msg);
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/unauthorized-domain') {
+        setShowDomainHelp(true);
+        setErrorMsg(`${strings.unauthorizedDomainNotice} (${window.location.hostname})`);
+      } else {
+        const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+        setErrorMsg(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -58,6 +66,7 @@ export function AuthModal({
     e.preventDefault();
     setErrorMsg(null);
     setShowProviderHelp(false);
+    setShowDomainHelp(false);
 
     if (mode === 'register') {
       if (!allowRegistration) {
@@ -118,6 +127,7 @@ export function AuthModal({
   };
 
   const providersConsoleUrl = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/providers`;
+  const settingsConsoleUrl = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/settings`;
 
   return (
     <div
@@ -319,6 +329,16 @@ export function AuthModal({
                   className="inline-block font-medium underline underline-offset-2"
                 >
                   {strings.openFirebaseConsole}
+                </a>
+              )}
+              {showDomainHelp && (
+                <a
+                  href={settingsConsoleUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block font-medium underline underline-offset-2"
+                >
+                  {strings.openAuthorizedDomains}
                 </a>
               )}
             </div>

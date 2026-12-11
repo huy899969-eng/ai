@@ -5,7 +5,15 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
 import { Modality, type LiveServerMessage } from '@google/genai';
 import dotenv from 'dotenv';
-import { ai, liveAi, ttsAi, buildSystemInstruction, buildChatContents, getThinkingLevel } from './server/gemini.ts';
+import {
+  ai,
+  liveAi,
+  ttsAi,
+  getGeminiApiKey,
+  buildSystemInstruction,
+  buildChatContents,
+  getThinkingLevel,
+} from './server/gemini.ts';
 import { verifyBearerToken } from './server/auth.ts';
 import {
   clampMessageContent,
@@ -26,6 +34,7 @@ dotenv.config();
 
 const PORT = Number(process.env.PORT) || 3000;
 let searchQuotaBlockedUntil = 0;
+let primaryModelBlockedUntil = 0;
 const CURATED_VOICES: VoicePreset[] = [
   { id: 'Zephyr', name: 'Zephyr', description: 'Warm, clear & conversational' },
   { id: 'Kore', name: 'Kore', description: 'Calm, expressive & balanced' },
@@ -44,7 +53,7 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/voices', async (_req, res) => {
   try {
-    if (!process.env.GEMINI_API_KEY) {
+    if (!getGeminiApiKey()) {
       res.json({ voices: CURATED_VOICES });
       return;
     }
@@ -78,9 +87,10 @@ app.post('/api/chat/stream', async (req, res) => {
     }
   }
 
-  if (!process.env.GEMINI_API_KEY) {
+  if (!getGeminiApiKey()) {
     res.status(503).json({
-      error: 'GEMINI_API_KEY is not configured in Settings > Secrets.',
+      error:
+        'Missing GEMINI_API_KEY. Set GEMINI_API_KEY in Render Environment Variables (or AI Studio Settings > Secrets) and redeploy.',
     });
     return;
   }
@@ -179,15 +189,15 @@ app.post('/api/chat/stream', async (req, res) => {
     );
     const systemInstruction = buildSystemInstruction(language, customPrompt, mode);
 
-    const runStream = async (enableSearchTool: boolean) => {
+    const runStream = async (modelName: string, enableSearchTool: boolean) => {
       const responseStream = await ai.models.generateContentStream({
-        model: 'gemini-4-hydrogen',
+        model: modelName,
         contents,
         config: {
           systemInstruction,
-          thinkingConfig: {
-            thinkingLevel: getThinkingLevel(deepThinking),
-          },
+          ...(modelName === 'gemini-4-hydrogen'
+            ? { thinkingConfig: { thinkingLevel: getThinkingLevel(deepThinking) } }
+            : {}),
           ...(enableSearchTool ? { tools: [{ googleSearch: {} }] } : {}),
         },
       });
@@ -214,21 +224,41 @@ app.post('/api/chat/stream', async (req, res) => {
     };
 
     const now = Date.now();
-    if (useSearch && now < searchQuotaBlockedUntil) {
+    const initialModel =
+      now < primaryModelBlockedUntil ? 'gemini-3.5-flash-lite' : 'gemini-4-hydrogen';
+    const shouldSearch = useSearch && now >= searchQuotaBlockedUntil;
+
+    if (useSearch && !shouldSearch) {
       sendEvent({ type: 'notice', code: 'search_quota_fallback' });
-      await runStream(false);
-    } else {
-      try {
-        await runStream(useSearch);
-      } catch (primaryErr) {
-        const formatted = formatApiErrorMessage(primaryErr);
-        if (useSearch && /429|quota/i.test(formatted)) {
+    }
+
+    try {
+      await runStream(initialModel, shouldSearch);
+    } catch (primaryErr) {
+      const formatted = formatApiErrorMessage(primaryErr);
+      if (/429|quota/i.test(formatted)) {
+        if (shouldSearch) {
           searchQuotaBlockedUntil = Date.now() + 5 * 60 * 1000;
           sendEvent({ type: 'notice', code: 'search_quota_fallback' });
-          await runStream(false);
+          try {
+            await runStream(initialModel, false);
+          } catch (noSearchErr) {
+            const noSearchFormatted = formatApiErrorMessage(noSearchErr);
+            if (initialModel === 'gemini-4-hydrogen' && /429|quota/i.test(noSearchFormatted)) {
+              primaryModelBlockedUntil = Date.now() + 2 * 60 * 1000;
+              await runStream('gemini-3.5-flash-lite', false);
+            } else {
+              throw noSearchErr;
+            }
+          }
+        } else if (initialModel === 'gemini-4-hydrogen') {
+          primaryModelBlockedUntil = Date.now() + 2 * 60 * 1000;
+          await runStream('gemini-3.5-flash-lite', false);
         } else {
           throw primaryErr;
         }
+      } else {
+        throw primaryErr;
       }
     }
 
@@ -252,9 +282,10 @@ app.post('/api/tts', async (req, res) => {
     }
   }
 
-  if (!process.env.GEMINI_API_KEY) {
+  if (!getGeminiApiKey()) {
     res.status(503).json({
-      error: 'GEMINI_API_KEY is not configured in Settings > Secrets.',
+      error:
+        'Missing GEMINI_API_KEY. Set GEMINI_API_KEY in Render Environment Variables (or AI Studio Settings > Secrets) and redeploy.',
     });
     return;
   }
@@ -330,11 +361,12 @@ async function startServer() {
       }
     }
 
-    if (!process.env.GEMINI_API_KEY) {
+    if (!getGeminiApiKey()) {
       clientWs.send(
         JSON.stringify({
           type: 'error',
-          error: 'GEMINI_API_KEY is not configured in Settings > Secrets.',
+          error:
+            'Missing GEMINI_API_KEY. Set GEMINI_API_KEY in Render Environment Variables (or AI Studio Settings > Secrets) and redeploy.',
         }),
       );
       clientWs.close();
