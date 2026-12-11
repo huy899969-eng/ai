@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import { Check, Code2, Copy } from 'lucide-react';
-import { sanitizeUrl } from '../shared/validation.ts';
+import { normalizeLatexDelimiters, sanitizeUrl } from '../shared/validation.ts';
 
 interface CodeBlockProps {
   className?: string;
@@ -79,10 +82,12 @@ export function MarkdownRenderer({
   onOpenCanvas,
   openCanvasLabel,
 }: MarkdownRendererProps) {
+  const normalizedContent = normalizeLatexDelimiters(content);
   return (
     <div className="prose-chat text-[15px] leading-[1.65] text-slate-800 dark:text-slate-200 space-y-3 break-words">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeKatex, { strict: 'ignore', throwOnError: false }]]}
         components={{
           a: ({ href, children }) => {
             const safe = href ? sanitizeUrl(href) : null;
@@ -147,7 +152,7 @@ export function MarkdownRenderer({
           ),
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </div>
   );

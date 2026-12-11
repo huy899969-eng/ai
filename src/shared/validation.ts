@@ -239,3 +239,23 @@ export function formatConversationAsMarkdown(
     .join('\n\n---\n\n');
   return header + body + '\n';
 }
+
+export function normalizeLatexDelimiters(markdown: string): string {
+  // Split around fenced code blocks and inline code spans so code isn't altered
+  const segments = markdown.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return segments
+    .map((seg, idx) => {
+      if (idx % 2 === 1) return seg;
+      // Convert \[ ... \] to block math $$ ... $$
+      let out = seg.replace(/\\\[([\s\S]*?)\\\]/g, (_m, inner: string) => {
+        return `\n$$\n${inner.trim()}\n$$\n`;
+      });
+      // Convert \( ... \) to inline math $ ... $
+      out = out.replace(/\\\(([\s\S]*?)\\\)/g, (_m, inner: string) => {
+        return `$${inner.trim()}$`;
+      });
+      return out;
+    })
+    .join('');
+}
+

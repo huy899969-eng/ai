@@ -12,6 +12,7 @@ import {
   isValidEmail,
   isValidId,
   MAX_SOURCE_URLS,
+  normalizeLatexDelimiters,
   sanitizeUrl,
   truncateTitle,
   validateRegistrationInput,
@@ -125,4 +126,19 @@ test('formatConversationAsMarkdown produces structured Markdown transcript', () 
   assert.match(md, /## User\n\nHello/);
   assert.match(md, /## Lumina AI\n\nHi there!/);
 });
+
+test('normalizeLatexDelimiters converts \\(...\\) and \\[...\\] without touching code blocks', () => {
+  const input = [
+    'Inline \\(x^2 + y^2\\) and block:',
+    '\\[\\frac{1}{2}\\]',
+    '```ts',
+    'const s = "\\(not_math\\)";',
+    '```',
+  ].join('\n');
+  const out = normalizeLatexDelimiters(input);
+  assert.ok(out.includes('$x^2 + y^2$'));
+  assert.ok(out.includes('$$\n\\frac{1}{2}\n$$'));
+  assert.ok(out.includes('const s = "\\(not_math\\)";'));
+});
+
 

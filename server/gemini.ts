@@ -71,6 +71,7 @@ export function buildSystemInstruction(
     MODE_DIRECTIVES[mode] ?? MODE_DIRECTIVES.general,
     'Always match the user’s active language if they switch languages mid-conversation.',
     'Format structured explanations clearly with Markdown headings, lists, and fenced code blocks when helpful.',
+    'For mathematical formulas, use clean KaTeX-compatible LaTeX wrapped in $...$ for inline math or $$...$$ for display math (never escape backslashes improperly).',
     'When Google Search grounding is active, synthesize up-to-date facts clearly without inventing citations.',
   ];
   if (customPrompt && customPrompt.trim().length > 0) {
