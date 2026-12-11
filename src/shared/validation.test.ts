@@ -37,6 +37,14 @@ test('formatApiErrorMessage unwraps nested Gemini 429 quota JSON cleanly', () =>
   assert.ok(!formatted.includes('{"error"'));
 });
 
+test('formatApiErrorMessage unwraps prefixed 503 UNAVAILABLE JSON cleanly', () => {
+  const prefixed =
+    'got status: UNAVAILABLE. {"error":{"code":503,"message":"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.","status":"UNAVAILABLE"}}';
+  const formatted = formatApiErrorMessage(new Error(prefixed));
+  assert.match(formatted, /high demand \(503\)/i);
+  assert.ok(!formatted.includes('{"error"'));
+});
+
 test('isValidId enforces blueprint pattern and max length', () => {
   assert.equal(isValidId('conv_123-abc'), true);
   assert.equal(isValidId(''), false);

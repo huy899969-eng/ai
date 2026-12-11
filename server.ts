@@ -232,30 +232,45 @@ app.post('/api/chat/stream', async (req, res) => {
       sendEvent({ type: 'notice', code: 'search_quota_fallback' });
     }
 
+    const isRetryableError = (err: unknown) => {
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      const formatted = formatApiErrorMessage(err);
+      return /429|503|quota|RESOURCE_EXHAUSTED|UNAVAILABLE|high demand|overloaded/i.test(
+        `${raw} ${formatted}`,
+      );
+    };
+
+    const isQuotaError = (err: unknown) => {
+      const raw = err instanceof Error ? err.message : String(err ?? '');
+      const formatted = formatApiErrorMessage(err);
+      return /429|quota|RESOURCE_EXHAUSTED/i.test(`${raw} ${formatted}`);
+    };
+
     try {
       await runStream(initialModel, shouldSearch);
     } catch (primaryErr) {
-      const formatted = formatApiErrorMessage(primaryErr);
-      if (/429|quota/i.test(formatted)) {
-        if (shouldSearch) {
+      if (isRetryableError(primaryErr)) {
+        if (shouldSearch && isQuotaError(primaryErr)) {
           searchQuotaBlockedUntil = Date.now() + 5 * 60 * 1000;
           sendEvent({ type: 'notice', code: 'search_quota_fallback' });
           try {
             await runStream(initialModel, false);
+            sendEvent({ type: 'done' });
+            res.end();
+            return;
           } catch (noSearchErr) {
-            const noSearchFormatted = formatApiErrorMessage(noSearchErr);
-            if (initialModel === 'gemini-4-hydrogen' && /429|quota/i.test(noSearchFormatted)) {
-              primaryModelBlockedUntil = Date.now() + 2 * 60 * 1000;
-              await runStream('gemini-3.5-flash-lite', false);
-            } else {
+            if (!isRetryableError(noSearchErr)) {
               throw noSearchErr;
             }
           }
-        } else if (initialModel === 'gemini-4-hydrogen') {
+        }
+        if (initialModel === 'gemini-4-hydrogen') {
           primaryModelBlockedUntil = Date.now() + 2 * 60 * 1000;
           await runStream('gemini-3.5-flash-lite', false);
         } else {
-          throw primaryErr;
+          // One brief retry on transient 503 if already using fallback model
+          await new Promise((r) => setTimeout(r, 600));
+          await runStream('gemini-3.5-flash-lite', false);
         }
       } else {
         throw primaryErr;

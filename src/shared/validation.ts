@@ -119,8 +119,11 @@ export function formatApiErrorMessage(err: unknown): string {
   let statusCode: number | undefined;
 
   for (let depth = 0; depth < 3; depth++) {
+    const trimmed = extracted.trim();
+    const jsonStart = trimmed.indexOf('{');
+    const jsonCandidate = jsonStart >= 0 ? trimmed.slice(jsonStart) : trimmed;
     try {
-      const parsed = JSON.parse(extracted) as {
+      const parsed = JSON.parse(jsonCandidate) as {
         code?: number;
         status?: string;
         message?: string;
@@ -147,7 +150,10 @@ export function formatApiErrorMessage(err: unknown): string {
   if (statusCode === 429 || /RESOURCE_EXHAUSTED|quota/i.test(extracted)) {
     return 'Gemini API quota exceeded (429). Please wait ~60 seconds or check your API key quota in Google AI Studio.';
   }
-  if (statusCode === 403 || statusCode === 400 && /API_KEY|PERMISSION_DENIED/i.test(extracted)) {
+  if (statusCode === 503 || /UNAVAILABLE|high demand|overloaded/i.test(extracted)) {
+    return 'Gemini model is experiencing temporary high demand (503). Please try again in a few seconds.';
+  }
+  if (statusCode === 403 || (statusCode === 400 && /API_KEY|PERMISSION_DENIED/i.test(extracted))) {
     return 'Gemini API key is missing or unauthorized. Please verify your key in Settings > Secrets.';
   }
   return extracted.replace(/\s+/g, ' ').trim().slice(0, 280) || 'Unable to generate AI response.';
