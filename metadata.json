@@ -1,0 +1,6 @@
+{
+  "name": "Lumina AI",
+  "description": "Multilingual conversational AI and real-time voice studio powered by Gemini, with Google Search grounding, user accounts, and an admin console.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
